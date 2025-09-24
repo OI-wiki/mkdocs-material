@@ -89,6 +89,42 @@ import {
 } from "./patches"
 import "./polyfills"
 
+/* Patch: https://github.com/OI-wiki/mkdocs-material/pull/49 */
+const selector = 'form[name="search"] > input';
+const WAIT_MS = 200;
+
+function debounce<F extends (...args: any[]) => any>(func: F, wait: number) {
+  let timeout: number | undefined;
+  return function (this: unknown, ...args: Parameters<F>) {
+    if (timeout !== undefined) {
+      window.clearTimeout(timeout);
+    }
+    timeout = window.setTimeout(() => {
+      func.apply(this, args);
+    }, wait);
+  };
+}
+
+const origAdd = EventTarget.prototype.addEventListener;
+
+EventTarget.prototype.addEventListener = function (
+  this: EventTarget,
+  type: string,
+  listener: EventListenerOrEventListenerObject,
+  options?: boolean | AddEventListenerOptions
+): void {
+  if (type === 'keyup' && this instanceof Element && this.matches(selector)) {
+    const inner = function (this: unknown, e: Event) {
+      return (listener as EventListener)(e);
+    };
+    const wrapped = debounce(inner, WAIT_MS);
+    origAdd.call(this, type, wrapped, options);
+    return;
+  }
+
+  origAdd.call(this, type, listener, options);
+};
+
 /* ----------------------------------------------------------------------------
  * Functions - @todo refactor
  * ------------------------------------------------------------------------- */
