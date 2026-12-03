@@ -243,14 +243,14 @@
             "search.result.term.missing": lang.t("search.result.term.missing"),
             "select.version": lang.t("select.version")
           },
-          "search": "assets/javascripts/workers/search.931a43a5.min.js" | url,
+          "search": "assets/javascripts/workers/search.789cc994.min.js" | url,
           "tags": _.tags or none,
           "version": _.version or none
         } | tojson -}}
       </script>
     {% endblock %}
     {% block scripts %}
-      <script src="{{ 'assets/javascripts/bundle.73202423.min.js' | url }}"></script>
+      <script src="{{ 'assets/javascripts/bundle.988c696c.min.js' | url }}"></script>
       {% for script in config.extra_javascript %}
         {{ script | script_tag }}
       {% endfor %}
