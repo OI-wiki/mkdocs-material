@@ -29,6 +29,7 @@ import {
   switchMap
 } from "rxjs"
 
+import { configuration } from "~/_"
 import { watchToggle, watchWorker } from "~/browser"
 
 import { SearchIndex } from "../../config"
@@ -36,6 +37,7 @@ import {
   SearchMessage,
   SearchMessageType
 } from "../message"
+import { readNavigationTitles } from "./navigation"
 
 /* ----------------------------------------------------------------------------
  * Functions
@@ -78,10 +80,14 @@ export function setupSearchWorker(
       first(active => active),
       switchMap(() => index$)
     )
-      .subscribe(() => worker$.next({
-        type: SearchMessageType.SETUP,
-        data: ((window as any).__oiWikiSearchEndpoint || "https://search.oi-wiki.org:8443/") as any
-      }))
+    .subscribe(() => worker$.next({
+      type: SearchMessageType.SETUP,
+      data: {
+        endpoint: (window as Window & { __oiWikiSearchEndpoint?: string })
+          .__oiWikiSearchEndpoint || "https://search.oi-wiki.org:8443/",
+        titles: readNavigationTitles(document, new URL(configuration().base))
+      }
+    }))
 
   /* Return search worker */
   return worker$

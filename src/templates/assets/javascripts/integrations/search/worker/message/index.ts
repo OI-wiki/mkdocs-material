@@ -21,7 +21,7 @@
  */
 
 import { SearchResult } from "../../_"
-import { SearchIndex } from "../../config"
+import { SearchDocument } from "../../config"
 
 /* ----------------------------------------------------------------------------
  * Types
@@ -44,7 +44,10 @@ export const enum SearchMessageType {
  */
 export interface SearchSetupMessage {
   type: SearchMessageType.SETUP        /* Message type */
-  data: SearchIndex                    /* Message data */
+  data: {
+    endpoint: string
+    titles: Pick<SearchDocument, "title" | "location">[]
+  }
 }
 
 /**

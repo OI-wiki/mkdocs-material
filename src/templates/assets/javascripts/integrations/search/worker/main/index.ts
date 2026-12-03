@@ -20,12 +20,15 @@
  * IN THE SOFTWARE.
  */
 
-import type { SearchResult, SearchItem } from "../../_";
+import escapeHTML from "escape-html"
+
+import type { SearchResult, SearchItem } from "../../_"
 import "~/polyfills"
 
 import {
   SearchMessage,
-  SearchMessageType
+  SearchMessageType,
+  SearchSetupMessage
 } from "../message"
 
 /* ----------------------------------------------------------------------------
@@ -54,7 +57,7 @@ declare global {
  * Data
  * ------------------------------------------------------------------------- */
 
-let searchEndpoint: string;
+let searchSetup: SearchSetupMessage["data"]
 
 /* ----------------------------------------------------------------------------
  * Helper functions
@@ -71,25 +74,44 @@ async function handleSearch(keyword: string): Promise<SearchResult> {
   }
 
   const response = await fetch(
-    `${searchEndpoint}?s=${keyword}`,
+    `${searchSetup.endpoint}?s=${keyword}`,
     {
       credentials: "same-origin"
     }
   );
-  const responseBody: OiWikiSearchServerResponseBody[] = await response.json();
+  const responseBody: OiWikiSearchServerResponseBody[] = await response.json()
 
-  let score = 1e6;
+  const normalizeLocation = (location: string) => location.replace(/^\/|\/$/g, "")
+  const found = new Set(responseBody.map(item => normalizeLocation(item.url)))
+  const query = keyword.replace(/\s+/g, " ").toLowerCase()
+  const acronym = /^[a-z][a-z0-9]+$/.test(query)
+  const navigationMatches = searchSetup.titles.filter(item => {
+    const title = item.title.toLowerCase()
+    return !found.has(normalizeLocation(item.location)) &&
+      (title === query || (acronym && title.startsWith(`${query} `)))
+  })
+
+  let score = 1e6
   return {
-    items: responseBody.map<SearchItem[]>(item =>
-      (item.highlight || [""]).map(match => ({
-        title: item.title,
-        location: item.url.startsWith("/") ? item.url.slice(1) : item.url,
+    items: [
+      ...navigationMatches.map<SearchItem[]>(item => [{
+        ...item,
+        title: escapeHTML(item.title),
         terms: { [keyword]: true },
-        text: match.split("<em>").join("<mark>").split("</em>").join("</mark>"),
+        text: "",
         score: --score
-      }))
-    )
-  };
+      }]),
+      ...responseBody.map<SearchItem[]>(item =>
+        (item.highlight || [""]).map(match => ({
+          title: item.title,
+          location: item.url.startsWith("/") ? item.url.slice(1) : item.url,
+          terms: { [keyword]: true },
+          text: match.split("<em>").join("<mark>").split("</em>").join("</mark>"),
+          score: --score
+        }))
+      )
+    ]
+  }
 }
 
 /* ----------------------------------------------------------------------------
@@ -110,7 +132,7 @@ export async function handler(
 
     /* Search setup message */
     case SearchMessageType.SETUP:
-      searchEndpoint = message.data as any as string;
+      searchSetup = message.data
       return {
         type: SearchMessageType.READY
       }
